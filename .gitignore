@@ -1,5 +1,7 @@
-# Private: customer orders, passwords and the folder made for the web host
+# Private: customer orders, passwords and Vercel's own files
 backend/data/*
 !backend/data/.htaccess
 backend/config.php
-upload/
+private/
+.vercel
+.env*

@@ -7,11 +7,12 @@
   <meta name="description" content="A small online grocery shop built with HTML, CSS and JavaScript.">
   <meta property="og:title" content="Kedai Segar">
   <meta property="og:description" content="Fresh groceries, packed and ready when you come to collect.">
-  <meta property="og:image" content="https://ciphercoree.github.io/Kedai-Segar/photos/hero.jpg">
-  <meta property="og:url" content="https://ciphercoree.github.io/Kedai-Segar/">
+  <meta property="og:image" content="https://kedai-segar.vercel.app/photos/hero.jpg">
+  <meta property="og:url" content="https://kedai-segar.vercel.app/">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0b4a2f">
   <link rel="icon" href="img/logo.svg">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;600;800&display=swap">
@@ -142,6 +143,7 @@
         <label><input type="radio" name="slot" value="Afternoon, 12 to 5"><span>Afternoon<br>12 to 5</span></label>
         <label><input type="radio" name="slot" value="Evening, 5 to 9"><span>Evening<br>5 to 9</span></label>
       </fieldset>
+      <label>Note for the shop (optional) <input type="text" id="orderNote" maxlength="140" placeholder="Ripe bananas, please" autocomplete="off"></label>
       <p class="pay">Pay <strong id="payTotal"></strong> at the counter when you collect.</p>
       <p class="demo" id="demoNote" hidden>This is the demo shop. Your order is saved on this device, and you can send it to someone from the receipt.</p>
       <p class="error" id="checkoutError" role="alert"></p>

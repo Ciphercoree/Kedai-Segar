@@ -1,5 +1,5 @@
 -- The SQLite tables, used on your own computer. They are created on the first visit.
--- schema.mysql.sql has the same tables for a web host. Change both together.
+-- schema.pgsql.sql has the same tables for the live shop. Change both together.
 -- Money is stored in sen (RM 1.50 = 150).
 
 CREATE TABLE IF NOT EXISTS products (
@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS products (
   unit     TEXT NOT NULL,
   category TEXT NOT NULL,
   colour   TEXT NOT NULL,
-  position INTEGER NOT NULL
+  position INTEGER NOT NULL,
+  stock    INTEGER NOT NULL CHECK (stock >= 0)
 );
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS orders (
   token_hash TEXT NOT NULL,               -- proves an order belongs to this shopper
   name       TEXT NOT NULL,
   slot       TEXT NOT NULL,
+  note       TEXT NOT NULL DEFAULT '',
   status     TEXT NOT NULL DEFAULT 'placed' CHECK (status IN ('placed', 'ready', 'collected', 'cancelled')),
   items      INTEGER NOT NULL,
   subtotal   INTEGER NOT NULL,
@@ -38,6 +40,17 @@ CREATE TABLE IF NOT EXISTS order_lines (
 CREATE TABLE IF NOT EXISTS attempts (
   action TEXT NOT NULL,
   at     INTEGER NOT NULL
+);
+
+-- Staff logins, and settings such as a changed password
+CREATE TABLE IF NOT EXISTS sessions (
+  id   TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  at   INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+  name  TEXT PRIMARY KEY,
+  value TEXT NOT NULL
 );
 
 -- The first order will be number 1001

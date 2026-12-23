@@ -202,3 +202,11 @@ img[src="photos/milk.jpg"] { object-position: 12% 50%; }
 button:disabled { opacity: .5; }
 
 @media print { .toast { display: none !important; } }
+
+/* Stock, notes and order progress */
+.card .few { margin: -6px 0 12px; color: var(--bad); font-weight: 600; }
+.note { margin-top: 8px; overflow-wrap: anywhere; }
+.tracker { grid-column: 1 / -1; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 14px 0 4px; padding: 0; color: var(--soft); font-size: 15px; }
+.tracker li { border-top: 6px solid var(--line); padding-top: 6px; }
+.tracker .done { border-color: var(--good); color: var(--ink); }
+.tracker [aria-current] { font-weight: 800; }

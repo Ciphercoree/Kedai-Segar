@@ -1,21 +1,22 @@
 # Kedai Segar
 
-An online grocery shop with a JavaScript frontend, a PHP backend and a database (SQLite on your computer, MySQL or MariaDB on a web host).
+An online grocery shop with a JavaScript frontend, a PHP backend and a database (SQLite on your computer, Postgres on Vercel).
 
 ![The market photo from the top of the shop](frontend/photos/hero.jpg)
 
-**Try it:** https://ciphercoree.github.io/Kedai-Segar/
-
-The online demo runs the frontend only, so orders are saved on your own device. Run the project on a computer to use the backend and database.
+**Try it:** https://kedai-segar.vercel.app
 
 ## Features
 
 - 18 products with search, categories, sorting and favourites
+- Live stock: low stock warnings, sold out products, and no overselling
 - Basket with quantities, your own items, a budget bar and Undo
 - Promo code `SEGAR10`: 10% off from RM 30
-- Checkout with a collection time, and a receipt to send or print
+- Checkout with a collection time and a note for the shop, and a receipt to send or print
+- Order progress that updates by itself: placed, ready, collected
 - Order history with spending totals, buy again and cancel
-- Private staff page to see new orders and mark them ready or collected
+- Private staff pages for orders, prices and stock, sales figures and the password
+- Can be installed like an app, and opens without internet
 - Dark mode and a phone layout
 
 Prices are samples and no payment is taken.
@@ -42,11 +43,20 @@ If you open `frontend/index.html` without a server, the shop still works, but or
 
 Run `set-password.bat` once to choose a password, then open `/backend/staff.php` in your shop's address. It shows new orders as they arrive. When you mark one ready, the shopper sees it on their Orders page.
 
+The Products page changes prices and stock. The Sales page shows the last 7 days and the best sellers.
+
 If you run the shop from a copy in `htdocs`, run the `set-password.bat` in that copy.
 
 ## Put it online
 
-[HOSTING.md](HOSTING.md) shows how to put the full shop on a free web host.
+The shop runs on Vercel, and every push to `main` updates it. To set up your own copy:
+
+1. Import the repository into Vercel.
+2. In the project's **Storage** tab, create a Neon Postgres database on the free plan and connect it. This adds `DATABASE_URL`. The tables are created on the first visit.
+3. Add an environment variable called `STAFF_PASSWORD_HASH`, made with PHP's `password_hash`. You can change the password later on the staff page.
+4. Redeploy.
+
+Without a database, the site still works as a demo that saves orders on each visitor's own device.
 
 ## Folders
 
@@ -60,16 +70,20 @@ frontend/
   js/products.js    copy of the products for use without the backend
   js/staff.js       small helpers for the staff page
   js/photos.js      photographer credits
+  sw.js             opens the shop without internet
   photos/           the photos
+api/
+  index.php         passes visits to the backend on Vercel
 backend/
   api.php           reads each request and calls the right function
   orders.php        checks, saves, reads and cancels orders
-  staff.php         the private orders page
+  staff.php         the private staff pages
+  sessions.php      keeps staff logins in the database
   database.php      opens the database
   schema.sql        the tables for SQLite
-  schema.mysql.sql  the tables for MySQL or MariaDB
+  schema.pgsql.sql  the tables for Postgres
   products.sql      the 18 products
-  setup.php         used by set-password.bat and prepare-upload.bat
+  setup.php         used by set-password.bat
   router.php        used by start.bat
   data/             the database is created here
 ```

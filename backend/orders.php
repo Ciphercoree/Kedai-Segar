@@ -9,6 +9,7 @@ function createOrder(PDO $db, array $input): array {
     if ($name === '') fail(400, 'Enter a name for the order.');
     $slot = $input['slot'] ?? null;
     if (!in_array($slot, SLOTS, true)) fail(400, 'Choose a collection time.');
+    $note = cleanText($input['note'] ?? '', 140);
     $wanted = $input['lines'] ?? null;
     if (!is_array($wanted) || count($wanted) < 1 || count($wanted) > 200) fail(400, 'The order has no items.');
 
@@ -47,8 +48,10 @@ function createOrder(PDO $db, array $input): array {
 
     $token = bin2hex(random_bytes(16));
     $db->beginTransaction();                   // save the whole order, or none of it
-    $db->prepare('INSERT INTO orders (token_hash, name, slot, items, subtotal, discount, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-       ->execute([hash('sha256', $token), $name, $slot, $items, $subtotal, $discount, $total, gmdate('Y-m-d\TH:i:s\Z')]);
+    $short = takeStock($db, $lines);
+    if ($short) { $db->rollBack(); fail(409, $short); }
+    $db->prepare('INSERT INTO orders (token_hash, name, slot, note, items, subtotal, discount, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+       ->execute([hash('sha256', $token), $name, $slot, $note, $items, $subtotal, $discount, $total, gmdate('Y-m-d\TH:i:s\Z')]);
     $number = (int) $db->lastInsertId();
     $add = $db->prepare('INSERT INTO order_lines (order_number, product_id, name, price, qty) VALUES (?, ?, ?, ?, ?)');
     foreach ($lines as $l) $add->execute([$number, $l['id'], $l['name'], $l['price'], $l['qty']]);
@@ -74,10 +77,32 @@ function readOrder(PDO $db, int $number, string $token): array {
 
 function cancelOrder(PDO $db, int $number, string $token): array {
     readOrder($db, $number, $token);           // stops here if the token is wrong
-    $db->prepare("UPDATE orders SET status = 'cancelled' WHERE number = ? AND status = 'placed'")->execute([$number]);
+    setStatus($db, $number, 'placed', 'cancelled');
     $order = readOrder($db, $number, $token);
     if ($order['status'] !== 'cancelled') fail(409, 'This order is already packed, so it cannot be cancelled here. Ask the shop.');
     return $order;
+}
+
+// Take products off the shelf. Returns a message if there are not enough.
+// "stock >= ?" means two shoppers can never both get the last one.
+function takeStock(PDO $db, array $lines): ?string {
+    usort($lines, fn($a, $b) => strcmp((string) $a['id'], (string) $b['id']));   // same order every time, so two orders cannot block each other
+    $take = $db->prepare('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?');
+    foreach ($lines as $line) {
+        if ($line['id'] === null) continue;    // a shopper's own item
+        $take->execute([$line['qty'], $line['id'], $line['qty']]);
+        if ($take->rowCount() === 1) continue;
+        $find = $db->prepare('SELECT stock FROM products WHERE id = ?');
+        $find->execute([$line['id']]);
+        $left = (int) $find->fetchColumn();
+        return $left ? "Only $left left of {$line['name']}. Change your basket and try again." : "{$line['name']} is sold out. Remove it and try again.";
+    }
+    return null;
+}
+function returnStock(PDO $db, array $lines): void {
+    usort($lines, fn($a, $b) => strcmp((string) $a['id'], (string) $b['id']));
+    $give = $db->prepare('UPDATE products SET stock = stock + ? WHERE id = ?');
+    foreach ($lines as $line) if ($line['id'] !== null) $give->execute([$line['qty'], $line['id']]);
 }
 
 function cleanText($value, int $limit): string {
@@ -99,10 +124,19 @@ const NEXT = [
 
 function setStatus(PDO $db, int $number, string $from, string $to): bool {
     if (!in_array($to, NEXT[$from] ?? [], true)) return false;
+    $db->beginTransaction();
     // "AND status" makes this fail safely if the order changed a moment ago
     $change = $db->prepare('UPDATE orders SET status = ? WHERE number = ? AND status = ?');
     $change->execute([$to, $number, $from]);
-    return $change->rowCount() === 1;
+    $done = $change->rowCount() === 1;
+    if ($done && ($to === 'cancelled' || $from === 'cancelled')) {
+        $find = $db->prepare('SELECT product_id AS id, name, qty FROM order_lines WHERE order_number = ?');
+        $find->execute([$number]);
+        if ($to === 'cancelled') returnStock($db, $find->fetchAll());
+        elseif (takeStock($db, $find->fetchAll())) $done = false;      // no longer enough to bring it back
+    }
+    $done ? $db->commit() : $db->rollBack();
+    return $done;
 }
 
 function deleteOrder(PDO $db, int $number): bool {
@@ -130,4 +164,36 @@ function listOrders(PDO $db, string $status): array {
         $order['lines'] = $lines->fetchAll();
     }
     return $orders;
+}
+
+// ----- Products and sales, for the staff page -----
+function listProducts(PDO $db): array {
+    return $db->query('SELECT id, name, price, unit, category AS "group", colour, stock FROM products ORDER BY position')->fetchAll();
+}
+
+// $before is the stock the staff member saw, so an order placed meanwhile is not lost
+function saveProduct(PDO $db, string $id, string $price, string $stock, string $before): bool {
+    if (!preg_match('/^\d{1,4}(\.\d{1,2})?$/', $price)) return false;
+    foreach ([$stock, $before] as $n) if (!preg_match('/^\d{1,5}$/', $n)) return false;
+    $change = (int) $stock - (int) $before;
+    $save = $db->prepare('UPDATE products SET price = ?, stock = stock + ? WHERE id = ? AND stock + ? >= 0');
+    $save->execute([(int) round((float) $price * 100), $change, $id, $change]);
+    return $save->rowCount() === 1;
+}
+
+function sales(PDO $db): array {
+    $zone = new DateTimeZone('Asia/Kuala_Lumpur');
+    $days = [];
+    for ($i = 6; $i >= 0; $i--) $days[(new DateTime("-$i days", $zone))->format('Y-m-d')] = 0;
+
+    $all = $db->query("SELECT COUNT(*) AS orders, COALESCE(SUM(total), 0) AS total FROM orders WHERE status <> 'cancelled'")->fetch();
+    $recent = $db->prepare("SELECT created_at, total FROM orders WHERE status <> 'cancelled' AND created_at >= ?");
+    $recent->execute([gmdate('Y-m-d\TH:i:s\Z', time() - 8 * 86400)]);
+    foreach ($recent as $order) {
+        $day = (new DateTime($order['created_at']))->setTimezone($zone)->format('Y-m-d');
+        if (isset($days[$day])) $days[$day] += $order['total'];
+    }
+    $best = $db->query("SELECT l.name, SUM(l.qty) AS sold FROM order_lines l JOIN orders o ON o.number = l.order_number
+        WHERE o.status <> 'cancelled' GROUP BY l.name ORDER BY sold DESC, l.name LIMIT 8")->fetchAll(PDO::FETCH_KEY_PAIR);
+    return ['orders' => (int) $all['orders'], 'total' => (int) $all['total'], 'days' => $days, 'best' => $best];
 }

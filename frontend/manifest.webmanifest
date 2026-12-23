@@ -1,0 +1,10 @@
+{
+  "name": "Kedai Segar",
+  "short_name": "Kedai Segar",
+  "description": "Fresh groceries, packed and ready when you come to collect.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b4a2f",
+  "icons": [{ "src": "img/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

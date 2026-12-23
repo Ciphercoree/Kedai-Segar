@@ -39,7 +39,7 @@ try {
 
     if ($path === '/products') {
         if ($method !== 'GET') fail(405, 'Use GET.');
-        send(database()->query('SELECT id, name, price, unit, category AS "group", colour FROM products ORDER BY position')->fetchAll());
+        send(listProducts(database()));
     }
     if ($path === '/orders') {
         if ($method !== 'POST') fail(405, 'Use POST.');

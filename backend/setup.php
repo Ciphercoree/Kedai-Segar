@@ -1,5 +1,5 @@
 <?php
-// Run by set-password.bat and prepare-upload.bat on your own computer, never on the web.
+// Run by set-password.bat on your own computer, never on the web.
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 
@@ -46,15 +46,6 @@ function writeConfig(string $file, array $config): void {
     if (file_put_contents($file, $text) === false) exit("Could not write $file\n");
 }
 
-function copyFolder(string $from, string $to): void {
-    if (!is_dir($to)) mkdir($to, 0755, true);
-    foreach (scandir($from) as $name) {
-        if ($name === '.' || $name === '..') continue;
-        if (is_dir("$from/$name")) copyFolder("$from/$name", "$to/$name");
-        else copy("$from/$name", "$to/$name");
-    }
-}
-
 if (($argv[1] ?? '') === 'password') {
     $file = "$root/backend/config.php";
     $config = is_file($file) ? require $file : [];
@@ -63,26 +54,4 @@ if (($argv[1] ?? '') === 'password') {
     exit("\nSaved. The staff page is at backend/staff.php in your shop's address.\n");
 }
 
-if (($argv[1] ?? '') === 'upload') {
-    echo "This makes an 'upload' folder for your web host.\nHave your host's database details ready.\n\n";
-    $database = [
-        'host' => ask('Database host (for example mysql-yourname.alwaysdata.net)'),
-        'name' => ask('Database name'),
-        'user' => ask('Database user'),
-        'password' => askSecret('Database password'),
-    ];
-    echo "\n";
-    $password = newPassword();
-
-    $to = "$root/upload";
-    copyFolder("$root/frontend", "$to/frontend");
-    if (!is_dir("$to/backend")) mkdir("$to/backend", 0755, true);
-    foreach (['.htaccess', 'api.php', 'staff.php', 'database.php', 'orders.php', 'schema.mysql.sql', 'products.sql'] as $name) {
-        copy("$root/backend/$name", "$to/backend/$name");
-    }
-    copy("$root/index.html", "$to/index.html");
-    writeConfig("$to/backend/config.php", ['database' => $database, 'staff_password' => $password]);
-    exit("\nDone. Upload everything inside this folder to your host:\n$to\n\nKeep the folder private. It holds your database password.\n");
-}
-
-exit("Use set-password.bat or prepare-upload.bat.\n");
+exit("Use set-password.bat.\n");

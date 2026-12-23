@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "installCommand": "",
+  "outputDirectory": "frontend",
+  "regions": ["sin1"],
+  "functions": {
+    "api/index.php": { "runtime": "vercel-php@0.7.4", "maxDuration": 15 }
+  },
+  "rewrites": [
+    { "source": "/backend/api.php/:path*", "destination": "/api/index.php" },
+    { "source": "/backend/staff.php", "destination": "/api/index.php" },
+    { "source": "/frontend/:path*", "destination": "/:path*" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "same-origin" }
+      ]
+    }
+  ]
+}

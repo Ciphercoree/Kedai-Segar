@@ -95,21 +95,31 @@ function showProducts() {
       </div>
       <h3>${safe(p.name)}</h3>
       <p><b>${money(p.price)}</b> ${safe(p.unit)}</p>
-      ${line ? stepper(line) : `<button type="button" class="add" data-do="more" data-id="${safe(p.id)}" aria-label="Add ${safe(p.name)}">Add</button>`}
+      ${stockText(p)}
+      ${left(p) === 0 && !line ? `<button type="button" class="add" disabled>Sold out</button>` : line ? stepper(line) : `<button type="button" class="add" data-do="more" data-id="${safe(p.id)}" aria-label="Add ${safe(p.name)}">Add</button>`}
     </article>`;
   }).join("") || `<p class="none">${group === "Favourites" && !words
     ? "No favourites yet. Tap the heart on a product to keep it here."
     : "Nothing matches. Try another word, or add your own item in the basket."}</p>`;
 }
 
+// How many the shop has. Without the backend there is no stock to count.
+const left = (product) => product?.stock ?? 99;
+function stockText(p) {
+  const n = left(p);
+  return n > 0 && n <= 5 ? `<p class="few">Only ${n} left</p>` : "";
+}
+
 // The minus, number and plus control, used on products and in the basket
 function stepper(line) {
   const id = safe(line.id);
   const name = safe(line.name);
+  const product = PRODUCTS.find((p) => p.id === line.id);
+  const full = line.qty >= Math.min(99, left(product));
   return `<div class="step">
     <button type="button" data-do="less" data-id="${id}" aria-label="One less ${name}">−</button>
     <b>${line.qty}</b>
-    <button type="button" data-do="more" data-id="${id}" aria-label="One more ${name}">+</button>
+    <button type="button" data-do="more" data-id="${id}" aria-label="One more ${name}"${full ? " disabled" : ""}>+</button>
   </div>`;
 }
 
@@ -184,7 +194,8 @@ function changeQty(id, amount) {
       basket = basket.filter((l) => l.id !== id);
       toast(line.name + " removed", () => { basket = before; update(); });
     } else {
-      line.qty = Math.min(99, line.qty + amount);
+      const most = left(PRODUCTS.find((p) => p.id === id));
+      line.qty = Math.min(99, amount > 0 ? Math.max(line.qty, most) : 99, line.qty + amount);
     }
   } else {
     const product = PRODUCTS.find((p) => p.id === id);
@@ -286,7 +297,7 @@ $("checkoutForm").addEventListener("submit", async (event) => {
   $("checkoutError").textContent = "";
   let order;
   try {
-    order = await placeOrder(name, event.target.elements.slot.value);
+    order = await placeOrder(name, event.target.elements.slot.value, $("orderNote").value.trim());
   } catch (error) {
     // The order was not taken, so keep the basket and say why
     if (error.status === 409) {
@@ -306,23 +317,25 @@ $("checkoutForm").addEventListener("submit", async (event) => {
   promo = "";
   $("promo").value = "";
   save("segar-promo", promo);
+  $("orderNote").value = "";
+  await loadProducts();                 // the stock has changed
   update();
   $("checkout").close();
   showReceipt(order, "Order placed");
 });
 
 // Ask the backend to take the order. It looks up the prices and adds up the total itself.
-async function placeOrder(name, slot) {
+async function placeOrder(name, slot, note) {
   const totals = getTotals();
   if (!online) {
     const number = load("segar-number", 0) + 1;
     save("segar-number", number);
-    return { number: "L" + number, name, slot, status: "placed", time: new Date().toISOString(), lines: basket, ...totals };
+    return { number: "L" + number, name, slot, note, status: "placed", time: new Date().toISOString(), lines: basket, ...totals };
   }
   const lines = basket.map((l) => l.id.startsWith("own-")
     ? { name: l.name, price: l.price, qty: l.qty }
     : { id: l.id, qty: l.qty });
-  return api("POST", "/orders", { name, slot, promo, total: totals.total, lines });
+  return api("POST", "/orders", { name, slot, note, promo, total: totals.total, lines });
 }
 
 function when(order) {
@@ -335,6 +348,8 @@ function showReceipt(order, title) {
   $("receiptBody").innerHTML = `
     <h2 id="receiptTitle">${title}</h2>
     <p>Kedai Segar, order ${order.number}<br>${when(order)}<br>For ${safe(order.name)}. Collect: ${safe(order.slot)}.</p>
+    ${order.note ? `<p class="note">Note: ${safe(order.note)}</p>` : ""}
+    ${order.token ? tracker(order) : ""}
     <table><tbody>${order.lines.map((l) => `<tr><td>${l.qty} × ${safe(l.name)}</td><td>${money(l.price * l.qty)}</td></tr>`).join("")}</tbody></table>
     <dl>
       <div><dt>Total items</dt><dd>${order.items}</dd></div>
@@ -342,7 +357,7 @@ function showReceipt(order, title) {
       <div class="big"><dt>Total price</dt><dd>${money(order.total)}</dd></div>
     </dl>
     <p class="where">${order.status === "cancelled" ? "This order was cancelled." : order.status === "ready" ? "This order is ready to collect." : order.token ? "Saved in the shop’s database." : "Saved on this device only. Use Send order to share it."}</p>`;
-  $("receipt").showModal();
+  if (!$("receipt").open) $("receipt").showModal();
 }
 
 // Send the order as a message, using the device's own share menu
@@ -351,6 +366,7 @@ $("sendBtn").addEventListener("click", async () => {
     `Kedai Segar, order ${shown.number}`,
     `Name: ${shown.name}`,
     `Collect: ${shown.slot}`,
+    ...(shown.note ? [`Note: ${shown.note}`] : []),
     ...shown.lines.map((l) => `${l.qty} x ${l.name}: ${money(l.price * l.qty)}`),
     ...(shown.discount ? [`Discount: -${money(shown.discount)}`] : []),
     `Total: ${money(shown.total)}`
@@ -375,6 +391,16 @@ document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("cli
 // ---------- 9. Orders page ----------
 const STATUS = { ready: ": ready to collect", collected: ": collected", cancelled: ": cancelled" };
 
+// Placed, ready, collected: shows how far an order has come
+function tracker(order) {
+  const steps = ["placed", "ready", "collected"];
+  const now = steps.indexOf(order.status);
+  if (now < 0) return "";                  // cancelled
+  const names = { placed: "Placed", ready: "Ready to collect", collected: "Collected" };
+  return `<ol class="tracker" aria-label="Order progress">${steps.map((s, i) =>
+    `<li class="${i <= now ? "done" : ""}"${i === now ? ' aria-current="step"' : ""}>${names[s]}</li>`).join("")}</ol>`;
+}
+
 // Ask the backend whether the shop has packed the newest orders
 async function checkOrders() {
   if (!online) return;
@@ -383,13 +409,19 @@ async function checkOrders() {
   await Promise.all(waiting.map(async (o) => {
     try {
       const { status } = await api("GET", `/orders/${o.number}`, null, o.token);
-      if (status !== o.status) { o.status = status; changed = true; }
+      if (status !== o.status) {
+        o.status = status;
+        changed = true;
+        if (status === "ready") toast(`Order ${o.number} is ready to collect`);
+      }
     } catch { /* keep the last status we know */ }
   }));
   if (!changed) return;
   save("segar-orders", orders);
   if (location.hash === "#orders") showOrders();
+  if ($("receipt").open) showReceipt(shown, $("receiptTitle").textContent);
 }
+setInterval(() => { if (!document.hidden) checkOrders(); }, 20000);
 
 function showOrders() {
   $("clearOrders").hidden = orders.length === 0;
@@ -418,6 +450,7 @@ function showOrders() {
       <section><h2>Past orders</h2>${orders.map((o) => `
         <div class="order"><b>Order ${o.number}, ${safe(o.name)}${STATUS[o.status] ?? ""}</b><b>${money(o.total)}</b>
           <p>${when(o)}</p><p>${o.items} ${o.items === 1 ? "item" : "items"}</p>
+          ${o.token ? tracker(o) : ""}
           <div class="buttons"><button type="button" class="plain" data-receipt="${o.number}">View receipt</button><button type="button" class="plain" data-again="${o.number}">Buy again</button>${o.token && o.status === "placed" ? `<button type="button" class="plain" data-cancel="${o.number}">Cancel order</button>` : ""}</div>
         </div>`).join("")}</section>
     </div>`;
@@ -432,8 +465,10 @@ $("ordersBody").addEventListener("click", async (event) => {
       const now = PRODUCTS.find((p) => p.id === line.id);   // use today's price
       const id = line.id ?? "own-" + line.name.toLowerCase() + "-" + line.price;
       const existing = basket.find((l) => l.id === id);
-      if (existing) existing.qty = Math.min(99, existing.qty + line.qty);
-      else basket.push({ id, name: line.name, qty: line.qty, price: now ? now.price : line.price });
+      const qty = Math.min(99, left(now), (existing?.qty ?? 0) + line.qty);
+      if (qty < 1) continue;                               // sold out
+      if (existing) existing.qty = qty;
+      else basket.push({ id, name: line.name, qty, price: now ? now.price : line.price });
     }
     update();
     location.hash = "#shop";
@@ -536,6 +571,9 @@ async function loadProducts() {
     if (product) Object.assign(line, { name: product.name, price: product.price });
   }
 }
+
+// Lets the shop be installed like an app, and open without internet
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 
 $("shopperName").value = shopper;
 $("promo").value = promo;
