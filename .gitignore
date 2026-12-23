@@ -1,3 +1,5 @@
-# The database holds customer names and orders, so it stays off GitHub
+# Private: customer orders, passwords and the folder made for the web host
 backend/data/*
 !backend/data/.htaccess
+backend/config.php
+upload/

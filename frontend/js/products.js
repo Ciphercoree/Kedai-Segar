@@ -1,5 +1,5 @@
 // A copy of the products, used only when the backend is not running.
-// The backend's own list is in backend/schema.sql. Change both together.
+// The backend's own list is in backend/products.sql. Change both together.
 // Prices are in sen (RM 1.50 = 150 sen), so sums have no decimal mistakes.
 let PRODUCTS = [
   { id: "apple",      name: "Red apple",        price: 150,  unit: "each",       group: "Fruit",      colour: "#ffc9bd" },

@@ -1,6 +1,6 @@
 # Kedai Segar
 
-An online grocery shop with a JavaScript frontend, a PHP backend and an SQLite database.
+An online grocery shop with a JavaScript frontend, a PHP backend and a database (SQLite on your computer, MySQL or MariaDB on a web host).
 
 ![The market photo from the top of the shop](frontend/photos/hero.jpg)
 
@@ -15,6 +15,7 @@ The online demo runs the frontend only, so orders are saved on your own device. 
 - Promo code `SEGAR10`: 10% off from RM 30
 - Checkout with a collection time, and a receipt to send or print
 - Order history with spending totals, buy again and cancel
+- Private staff page to see new orders and mark them ready or collected
 - Dark mode and a phone layout
 
 Prices are samples and no payment is taken.
@@ -37,22 +38,38 @@ The database is created the first time the shop opens. To start again with an em
 
 If you open `frontend/index.html` without a server, the shop still works, but orders are saved in that browser only.
 
+## Staff page
+
+Run `set-password.bat` once to choose a password, then open `/backend/staff.php` in your shop's address. It shows new orders as they arrive. When you mark one ready, the shopper sees it on their Orders page.
+
+If you run the shop from a copy in `htdocs`, run the `set-password.bat` in that copy.
+
+## Put it online
+
+[HOSTING.md](HOSTING.md) shows how to put the full shop on a free web host.
+
 ## Folders
 
 ```
 frontend/
   index.html        the page
   css/shop.css      the design
+  css/staff.css     the staff page design
   js/shop.js        basket, checkout, orders and everything you click
   js/api.js         sends requests to the backend
   js/products.js    copy of the products for use without the backend
+  js/staff.js       small helpers for the staff page
   js/photos.js      photographer credits
   photos/           the photos
 backend/
   api.php           reads each request and calls the right function
   orders.php        checks, saves, reads and cancels orders
+  staff.php         the private orders page
   database.php      opens the database
-  schema.sql        the tables and the 18 products
+  schema.sql        the tables for SQLite
+  schema.mysql.sql  the tables for MySQL or MariaDB
+  products.sql      the 18 products
+  setup.php         used by set-password.bat and prepare-upload.bat
   router.php        used by start.bat
   data/             the database is created here
 ```

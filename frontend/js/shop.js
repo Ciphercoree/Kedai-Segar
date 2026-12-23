@@ -341,7 +341,7 @@ function showReceipt(order, title) {
       ${order.discount ? `<div><dt>Subtotal</dt><dd>${money(order.subtotal)}</dd></div><div><dt>Discount</dt><dd>−${money(order.discount)}</dd></div>` : ""}
       <div class="big"><dt>Total price</dt><dd>${money(order.total)}</dd></div>
     </dl>
-    <p class="where">${order.status === "cancelled" ? "This order was cancelled." : order.token ? "Saved in the shop’s database." : "Saved on this device only. Use Send order to share it."}</p>`;
+    <p class="where">${order.status === "cancelled" ? "This order was cancelled." : order.status === "ready" ? "This order is ready to collect." : order.token ? "Saved in the shop’s database." : "Saved on this device only. Use Send order to share it."}</p>`;
   $("receipt").showModal();
 }
 
@@ -373,6 +373,24 @@ $("printBtn").addEventListener("click", () => window.print());
 document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
 // ---------- 9. Orders page ----------
+const STATUS = { ready: ": ready to collect", collected: ": collected", cancelled: ": cancelled" };
+
+// Ask the backend whether the shop has packed the newest orders
+async function checkOrders() {
+  if (!online) return;
+  const waiting = orders.filter((o) => o.token && ["placed", "ready"].includes(o.status)).slice(0, 10);
+  let changed = false;
+  await Promise.all(waiting.map(async (o) => {
+    try {
+      const { status } = await api("GET", `/orders/${o.number}`, null, o.token);
+      if (status !== o.status) { o.status = status; changed = true; }
+    } catch { /* keep the last status we know */ }
+  }));
+  if (!changed) return;
+  save("segar-orders", orders);
+  if (location.hash === "#orders") showOrders();
+}
+
 function showOrders() {
   $("clearOrders").hidden = orders.length === 0;
   if (orders.length === 0) {
@@ -398,7 +416,7 @@ function showOrders() {
       <section><h2>Bought most</h2>${top.map(([name, n]) => `
         <div class="bar"><div><span>${safe(name)}</span><b>${n}</b></div><i style="width:${n / top[0][1] * 100}%"></i></div>`).join("") || "<p>Nothing yet.</p>"}</section>
       <section><h2>Past orders</h2>${orders.map((o) => `
-        <div class="order"><b>Order ${o.number}, ${safe(o.name)}${o.status === "cancelled" ? " (cancelled)" : ""}</b><b>${money(o.total)}</b>
+        <div class="order"><b>Order ${o.number}, ${safe(o.name)}${STATUS[o.status] ?? ""}</b><b>${money(o.total)}</b>
           <p>${when(o)}</p><p>${o.items} ${o.items === 1 ? "item" : "items"}</p>
           <div class="buttons"><button type="button" class="plain" data-receipt="${o.number}">View receipt</button><button type="button" class="plain" data-again="${o.number}">Buy again</button>${o.token && o.status === "placed" ? `<button type="button" class="plain" data-cancel="${o.number}">Cancel order</button>` : ""}</div>
         </div>`).join("")}</section>
@@ -454,7 +472,7 @@ function showPage() {
   $("navOrders").removeAttribute("aria-current");
   $("navShop").removeAttribute("aria-current");
   $(onOrders ? "navOrders" : "navShop").setAttribute("aria-current", "page");
-  if (onOrders) showOrders();
+  if (onOrders) { showOrders(); checkOrders(); }
   showBasket();
 }
 window.addEventListener("hashchange", () => { hideToast(); showPage(); window.scrollTo(0, 0); });
