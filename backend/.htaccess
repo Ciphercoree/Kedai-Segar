@@ -1,0 +1,5 @@
+# Visitors may open api.php only, never the database or the other files
+Require all denied
+<Files "api.php">
+  Require all granted
+</Files>

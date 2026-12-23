@@ -1,0 +1,3 @@
+# The database holds customer names and orders, so it stays off GitHub
+backend/data/*
+!backend/data/.htaccess

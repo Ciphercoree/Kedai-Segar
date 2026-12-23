@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kedai Segar</title>
+  <meta name="description" content="A small online grocery shop built with HTML, CSS and JavaScript.">
+  <link rel="icon" href="img/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="css/shop.css">
+  <script>
+    // Set light or dark before the page is drawn, so it does not flash
+    try { document.documentElement.dataset.theme = JSON.parse(localStorage.getItem("segar-theme")) || "light"; } catch { }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="#shop"><img src="img/logo.svg" alt="" width="36" height="36">Kedai Segar</a>
+      <label class="search"><span class="sr">Search products</span>
+        <input type="search" id="search" placeholder="Search for milk, rice, fruit…" autocomplete="off">
+      </label>
+      <nav aria-label="Main">
+        <a href="#shop" id="navShop">Shop</a>
+        <a href="#orders" id="navOrders">Orders</a>
+        <button type="button" id="themeBtn">Dark</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="shopPage">
+    <section class="hero">
+      <img class="market" src="photos/hero.jpg" alt="A market stall piled with fresh fruit and vegetables">
+      <div class="wrap">
+        <div>
+          <h1 id="greeting">Welcome</h1>
+          <p>Fresh groceries, packed and ready when you come to collect.</p>
+          <form id="nameForm">
+            <label for="shopperName" class="sr">Your name</label>
+            <input type="text" id="shopperName" maxlength="24" placeholder="What’s your name?" autocomplete="off">
+            <button type="submit">Greet me</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap layout">
+      <section aria-labelledby="shelfTitle">
+        <div class="tools">
+          <h2 id="shelfTitle">Products</h2>
+          <label>Sort by
+            <select id="sort">
+              <option value="shelf">Shelf order</option>
+              <option value="low">Lowest price</option>
+              <option value="high">Highest price</option>
+              <option value="name">Name</option>
+            </select>
+          </label>
+        </div>
+        <div class="groups" id="groups" role="group" aria-label="Filter products"></div>
+        <p class="sr" id="found" role="status"></p>
+        <div class="grid" id="grid"></div>
+      </section>
+
+      <aside class="basket" id="basket" aria-labelledby="basketTitle" tabindex="-1">
+        <div class="tools">
+          <h2 id="basketTitle">Basket</h2>
+          <button type="button" class="link" id="resetBtn">Reset</button>
+        </div>
+        <ul id="lines"></ul>
+
+        <details>
+          <summary>Add your own item</summary>
+          <form id="ownForm" novalidate>
+            <label>Item name <input type="text" id="ownName" maxlength="40" autocomplete="off"></label>
+            <label>Price (RM) <input type="number" id="ownPrice" min="0" step="0.01" inputmode="decimal"></label>
+            <button type="submit" class="plain">Add item</button>
+            <p class="error" id="ownError" role="alert"></p>
+          </form>
+        </details>
+
+        <details>
+          <summary>Set a budget</summary>
+          <label>Most you want to spend (RM) <input type="number" id="budget" min="0" step="1" inputmode="decimal"></label>
+        </details>
+        <div class="budget" id="budgetBox" hidden>
+          <div class="track"><i id="budgetBar"></i></div>
+          <p id="budgetText"></p>
+        </div>
+
+        <form id="promoForm" class="promo">
+          <label for="promo">Promo code</label>
+          <div><input type="text" id="promo" maxlength="12" autocomplete="off"><button type="submit" class="plain">Apply</button></div>
+          <p id="promoText">SEGAR10 takes 10% off when you spend RM 30.</p>
+        </form>
+
+        <dl id="totals">
+          <div><dt>Total items</dt><dd id="totalItems">0</dd></div>
+          <div><dt>Subtotal</dt><dd id="subtotal">RM 0.00</dd></div>
+          <div id="discountRow" hidden><dt>Discount</dt><dd id="discount"></dd></div>
+          <div class="big"><dt>Total price</dt><dd id="totalPrice">RM 0.00</dd></div>
+        </dl>
+        <button type="button" class="main" id="checkoutBtn">Check out</button>
+      </aside>
+    </div>
+  </main>
+
+  <main id="ordersPage" hidden>
+    <div class="wrap orders">
+      <div class="tools">
+        <h1>Orders</h1>
+        <button type="button" class="link" id="clearOrders">Clear history</button>
+      </div>
+      <div id="ordersBody"></div>
+    </div>
+  </main>
+
+  <footer><div class="wrap">
+    <p>Kedai Segar is a demo shop. Prices are samples and no payment is taken.</p>
+    <details><summary>Photo credits</summary><ul id="credits"></ul></details>
+  </div></footer>
+
+  <button type="button" class="jump" id="jump" hidden></button>
+  <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="undoBtn">Undo</button></div>
+
+  <dialog id="checkout" aria-labelledby="checkoutTitle">
+    <form id="checkoutForm" novalidate>
+      <h2 id="checkoutTitle">Check out</h2>
+      <label>Name for the order <input type="text" id="orderName" maxlength="24" autocomplete="off"></label>
+      <fieldset>
+        <legend>When will you collect it?</legend>
+        <label><input type="radio" name="slot" value="Morning, 9 to 12" checked><span>Morning<br>9 to 12</span></label>
+        <label><input type="radio" name="slot" value="Afternoon, 12 to 5"><span>Afternoon<br>12 to 5</span></label>
+        <label><input type="radio" name="slot" value="Evening, 5 to 9"><span>Evening<br>5 to 9</span></label>
+      </fieldset>
+      <p class="pay">Pay <strong id="payTotal"></strong> at the counter when you collect.</p>
+      <p class="error" id="checkoutError" role="alert"></p>
+      <div class="actions"><button type="submit" class="main" id="placeBtn">Place order</button><button type="button" class="plain" data-close>Keep shopping</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="receipt" aria-labelledby="receiptTitle">
+    <div id="receiptBody"></div>
+    <div class="actions"><button type="button" class="main" id="printBtn">Print receipt</button><button type="button" class="plain" data-close>Close</button></div>
+  </dialog>
+
+  <script src="js/photos.js"></script>
+  <script src="js/products.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/shop.js"></script>
+</body>
+</html>
