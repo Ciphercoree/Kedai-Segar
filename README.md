@@ -49,7 +49,7 @@ If you run the shop from a copy in `htdocs`, run the `set-password.bat` in that 
 
 ## Put it online
 
-The shop runs on Vercel, and every push to `main` updates it. To set up your own copy:
+The shop runs on Vercel. To update it, run `npx vercel --prod` in this folder. To set up your own copy:
 
 1. Import the repository into Vercel.
 2. In the project's **Storage** tab, create a Neon Postgres database on the free plan and connect it. This adds `DATABASE_URL`. The tables are created on the first visit.
