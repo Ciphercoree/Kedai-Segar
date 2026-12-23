@@ -271,6 +271,7 @@ $("checkoutBtn").addEventListener("click", () => {
   $("orderName").value = shopper;
   $("payTotal").textContent = money(getTotals().total);
   $("checkoutError").textContent = "";
+  $("demoNote").hidden = online;
   $("checkout").showModal();
 });
 
@@ -328,7 +329,9 @@ function when(order) {
   return new Date(order.time).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+let shown;                            // the order on the open receipt
 function showReceipt(order, title) {
+  shown = order;
   $("receiptBody").innerHTML = `
     <h2 id="receiptTitle">${title}</h2>
     <p>Kedai Segar, order ${order.number}<br>${when(order)}<br>For ${safe(order.name)}. Collect: ${safe(order.slot)}.</p>
@@ -338,9 +341,33 @@ function showReceipt(order, title) {
       ${order.discount ? `<div><dt>Subtotal</dt><dd>${money(order.subtotal)}</dd></div><div><dt>Discount</dt><dd>−${money(order.discount)}</dd></div>` : ""}
       <div class="big"><dt>Total price</dt><dd>${money(order.total)}</dd></div>
     </dl>
-    <p class="where">${order.status === "cancelled" ? "This order was cancelled." : order.token ? "Saved in the shop’s database." : "Saved in this browser only, because the backend is not running."}</p>`;
+    <p class="where">${order.status === "cancelled" ? "This order was cancelled." : order.token ? "Saved in the shop’s database." : "Saved on this device only. Use Send order to share it."}</p>`;
   $("receipt").showModal();
 }
+
+// Send the order as a message, using the device's own share menu
+$("sendBtn").addEventListener("click", async () => {
+  const text = [
+    `Kedai Segar, order ${shown.number}`,
+    `Name: ${shown.name}`,
+    `Collect: ${shown.slot}`,
+    ...shown.lines.map((l) => `${l.qty} x ${l.name}: ${money(l.price * l.qty)}`),
+    ...(shown.discount ? [`Discount: -${money(shown.discount)}`] : []),
+    `Total: ${money(shown.total)}`
+  ].join("\n");
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); toast("Order copied. Paste it into a message."); }
+  } catch (error) {
+    if (error.name !== "AbortError") toast("Your browser could not share the order. Try Print instead.");
+  }
+});
+
+$("skip").addEventListener("click", (event) => {
+  event.preventDefault();             // the address after # picks the page, so do not change it
+  if (location.hash === "#orders") { location.hash = "#shop"; showPage(); }
+  $("basket").focus();
+});
 
 $("printBtn").addEventListener("click", () => window.print());
 document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
@@ -462,6 +489,8 @@ function hideToast() {
 function toast(text, undo) {
   clearTimeout(toastTimer);
   undoAction = undo;
+  // An open dialog covers the page, so put the message inside it
+  (document.querySelector("dialog[open]") ?? document.body).append($("toast"));
   $("toastText").textContent = text;
   $("undoBtn").hidden = !undo;
   $("toast").hidden = false;

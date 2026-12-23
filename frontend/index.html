@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kedai Segar</title>
   <meta name="description" content="A small online grocery shop built with HTML, CSS and JavaScript.">
+  <meta property="og:title" content="Kedai Segar">
+  <meta property="og:description" content="Fresh groceries, packed and ready when you come to collect.">
+  <meta property="og:image" content="https://ciphercoree.github.io/Kedai-Segar/photos/hero.jpg">
+  <meta property="og:url" content="https://ciphercoree.github.io/Kedai-Segar/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#0b4a2f">
   <link rel="icon" href="img/logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,6 +22,7 @@
   </script>
 </head>
 <body>
+  <a class="skip" href="#basket" id="skip">Skip to your basket</a>
   <header class="top">
     <div class="wrap">
       <a class="logo" href="#shop"><img src="img/logo.svg" alt="" width="36" height="36">Kedai Segar</a>
@@ -136,6 +143,7 @@
         <label><input type="radio" name="slot" value="Evening, 5 to 9"><span>Evening<br>5 to 9</span></label>
       </fieldset>
       <p class="pay">Pay <strong id="payTotal"></strong> at the counter when you collect.</p>
+      <p class="demo" id="demoNote" hidden>This is the demo shop. Your order is saved on this device, and you can send it to someone from the receipt.</p>
       <p class="error" id="checkoutError" role="alert"></p>
       <div class="actions"><button type="submit" class="main" id="placeBtn">Place order</button><button type="button" class="plain" data-close>Keep shopping</button></div>
     </form>
@@ -143,7 +151,7 @@
 
   <dialog id="receipt" aria-labelledby="receiptTitle">
     <div id="receiptBody"></div>
-    <div class="actions"><button type="button" class="main" id="printBtn">Print receipt</button><button type="button" class="plain" data-close>Close</button></div>
+    <div class="actions"><button type="button" class="main" id="sendBtn">Send order</button><button type="button" class="plain" id="printBtn">Print</button><button type="button" class="plain" data-close>Close</button></div>
   </dialog>
 
   <script src="js/photos.js"></script>

@@ -4,12 +4,16 @@ An online grocery shop with a JavaScript frontend, a PHP backend and an SQLite d
 
 ![The market photo from the top of the shop](frontend/photos/hero.jpg)
 
+**Try it:** https://ciphercoree.github.io/Kedai-Segar/
+
+The online demo runs the frontend only, so orders are saved on your own device. Run the project on a computer to use the backend and database.
+
 ## Features
 
 - 18 products with search, categories, sorting and favourites
 - Basket with quantities, your own items, a budget bar and Undo
 - Promo code `SEGAR10`: 10% off from RM 30
-- Checkout with a collection time and a printable receipt
+- Checkout with a collection time, and a receipt to send or print
 - Order history with spending totals, buy again and cancel
 - Dark mode and a phone layout
 
